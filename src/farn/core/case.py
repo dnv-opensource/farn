@@ -289,7 +289,7 @@ class Cases(list[Case]):
         """Manually add extra parameters."""
         _cases: list[Case] = deepcopy(self)
         for case in _cases:
-            case.add_parameters(parameters)
+            _ = case.add_parameters(parameters)
 
         return
 

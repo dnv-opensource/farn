@@ -38,6 +38,7 @@ class DiscreteSampling:
         self.number_of_samples: int = 0
         self.number_of_bb_samples: int = 0
         self.leading_zeros: int = 0
+        self.list_of_samples: list[int] = []
 
         self.iteration_depth: int
         self.minIterationDepth: int
@@ -47,6 +48,13 @@ class DiscreteSampling:
 
     def _set_up_known_sampling_types(self) -> None:
         self.known_sampling_types = {
+            "factorial": {
+                "required_args": [
+                    "_names",
+                    "_ranges",
+                    "_listOfSamples",
+                ]
+            },
             "fixed": {
                 "required_args": [
                     "_names",
@@ -92,16 +100,6 @@ class DiscreteSampling:
                     "_includeBoundingBox",
                 ],
             },
-            "arbitrary": {
-                "required_args": [
-                    "_names",
-                    "_ranges",
-                    "_numberOfSamples",
-                    "_distributionName",  # uniform|normal|exp...
-                    "_distributionParameters",  # mu|sigma|skew|camber not applicable for uniform
-                    "_includeBoundingBox",  # required
-                ]
-            },
             "hilbertCurve": {
                 "required_args": [
                     "_names",
@@ -119,6 +117,7 @@ class DiscreteSampling:
         """Set the sampling type.
 
         Valid values:
+            "factorial"
             "fixed"
             "linSpace"
             "uniformLhs"
@@ -193,40 +192,66 @@ class DiscreteSampling:
         """
         samples: dict[str, list[Any]] = {}
 
-        if self.sampling_type == "fixed":
-            samples = self._generate_samples_using_fixed_sampling()
+        if self.sampling_type == "factorial":
+            samples = self._generate_samples_using_factorial()
+
+        elif self.sampling_type == "fixed":
+            samples = self._generate_samples_using_fixed()
 
         elif self.sampling_type == "linSpace":
-            samples = self._generate_samples_using_linspace_sampling()
+            samples = self._generate_samples_using_linspace()
 
         elif self.sampling_type == "uniformLhs":
-            samples = self._generate_samples_using_uniform_lhs_sampling()
+            samples = self._generate_samples_using_uniform_lhs()
+
+        # elif self.sampling_type == "uniformRnd":
+        #    samples = self._generate_samples_using_uniform_rnd()
 
         elif self.sampling_type == "normalLhs":
-            samples = self._generate_samples_using_normal_lhs_sampling()
+            samples = self._generate_samples_using_normal_lhs()
+
+        # elif self.sampling_type == "normalRnd":
+        #    samples = self._generate_samples_using_normal_rnd()
 
         elif self.sampling_type == "sobol":
-            samples = self._generate_samples_using_sobol_sampling()
-
-        elif self.sampling_type == "arbitrary":
-            samples = self._generate_samples_using_arbitrary_sampling()
+            samples = self._generate_samples_using_sobol()
 
         elif self.sampling_type == "hilbertCurve":
-            samples = self._generate_samples_using_hilbert_sampling()
+            samples = self._generate_samples_using_hilbert()
 
         else:
             raise NotImplementedError(f"{self.sampling_type} not implemented yet.")
 
         return samples
 
-    def _generate_samples_using_fixed_sampling(self) -> dict[str, list[Any]]:
+    def _generate_samples_using_factorial(self) -> dict[str, list[Any]]:
+        _ = self._check_length_matches_number_of_names("_ranges")
+        self.list_of_samples = list(self.sampling_parameters["_listOfSamples"])
+        if any(x <= 1 for x in self.list_of_samples):
+            logger.error(
+                f"Factorial does not work for dimensions populated with less than 2 values: {self.list_of_samples}"
+            )
+            exit(1)
+        # to continue using _determine_number_of_samples, _numberOfSamples is generated
+        self.sampling_parameters["_numberOfSamples"] = int(
+            np.prod(self.list_of_samples)
+        )
+        samples: dict[str, list[Any]] = self._generate_samples_dict()
+        values: np.ndarray[Any, Any] = self._generate_values_using_factorial()
+        self._write_values_into_samples_dict(values, samples)
+
+        return samples
+
+    def _generate_samples_using_fixed(self) -> dict[str, list[Any]]:
         _ = self._check_length_matches_number_of_names("_values")
         samples: dict[str, list[Any]] = {}
         msg: str
         # Assert that the values per parameter are provided as a list
         for item in self.sampling_parameters["_values"]:
             if not isinstance(item, Sequence):
-                msg = "_values: The values per parameter need to be provided as a list of values."
+                msg: str = (
+                    "_values: The values per parameter need to be provided as a list of values."
+                )
                 logger.error(msg)
                 raise TypeError(msg)
 
@@ -255,7 +280,7 @@ class DiscreteSampling:
 
         return samples
 
-    def _generate_samples_using_linspace_sampling(self) -> dict[str, list[Any]]:
+    def _generate_samples_using_linspace(self) -> dict[str, list[Any]]:
         _ = self._check_length_matches_number_of_names("_ranges")
         samples: dict[str, list[Any]] = self._generate_samples_dict()
         self.minVals = [x[0] for x in self.ranges]
@@ -272,7 +297,7 @@ class DiscreteSampling:
 
         return samples
 
-    def _generate_samples_using_uniform_lhs_sampling(self) -> dict[str, list[Any]]:
+    def _generate_samples_using_uniform_lhs(self) -> dict[str, list[Any]]:
         _ = self._check_length_matches_number_of_names("_ranges")
         samples: dict[str, list[Any]] = self._generate_samples_dict()
         values: np.ndarray[Any, np.dtype[np.float64]] = self._generate_values_using_uniform_lhs_sampling()
@@ -280,7 +305,7 @@ class DiscreteSampling:
 
         return samples
 
-    def _generate_samples_using_normal_lhs_sampling(self) -> dict[str, list[Any]]:
+    def _generate_samples_using_normal_lhs(self) -> dict[str, list[Any]]:
         """LHS using gaussian normal distributions.
 
         required input arguments:
@@ -318,7 +343,7 @@ class DiscreteSampling:
 
         return samples
 
-    def _generate_samples_using_sobol_sampling(self) -> dict[str, list[Any]]:
+    def _generate_samples_using_sobol(self) -> dict[str, list[Any]]:
         _ = self._check_length_matches_number_of_names("_ranges")
         self.onset = int(self.sampling_parameters["_onset"])
 
@@ -328,50 +353,14 @@ class DiscreteSampling:
 
         return samples
 
-    def _generate_samples_using_arbitrary_sampling(self) -> dict[str, list[Any]]:
-        """
-        Purpose: To perform a sampling based on the pre-drawn sample.
-        Pre-requisite:
-            1. Since the most fitted distribution is unknown, it shall be found by using the fitter module.
-            2. fitter module provides: 1) the name of the most fitted distribution, 2) relavant parameters
-            3. relavent parameters mostly comprises with 3 components: 1) skewness 2) location 3) scale
-            4. At this moment, those prerequisites shall be provided as arguments. This could be modified later
-            5. refer to commented example below.
-        """
-        _ = self._check_length_matches_number_of_names("_ranges")
-
-        samples: dict[str, list[Any]] = self._generate_samples_dict()
-        self.minVals = [x[0] for x in self.ranges]
-        self.maxVals = [x[1] for x in self.ranges]
-
-        import scipy.stats  # noqa: F401, PLC0415
-
-        distribution_name: Sequence[str]
-        distribution_parameters: Sequence[Any]
-        for index, _ in enumerate(self.fields):
-            distribution_name = self.sampling_parameters["_distributionName"]
-            distribution_parameters = self.sampling_parameters["_distributionParameters"]
-
-            _eval_command = f"scipy.stats.{distribution_name[index]}"
-            dist = eval(_eval_command)  # noqa: S307
-
-            samples[self.fields[index]] = dist.rvs(
-                *distribution_parameters[index],
-                size=self.number_of_samples,
-            ).tolist()
-
-            # requires if self.kwargs['_includeBoundingBox'] is True: as well
-
-        return samples
-
-    def _generate_samples_using_hilbert_sampling(self) -> dict[str, list[Any]]:
+    def _generate_samples_using_hilbert(self) -> dict[str, list[Any]]:
         _ = self._check_length_matches_number_of_names("_ranges")
         samples: dict[str, list[Any]] = self._generate_samples_dict()
         # Depending on implementation
-        self.minIterationDepth = 3
+        self.minIterationDepth = 5
         self.maxIterationDepth = 15
-
-        values: np.ndarray[Any, np.dtype[np.float64]] = self._generate_values_using_hilbert_sampling()
+        
+        values: nd.ndarray[Any, Any] = self._generate_values_using_hilbert()
         self._write_values_into_samples_dict(values, samples)
 
         return samples
@@ -382,7 +371,35 @@ class DiscreteSampling:
         self._generate_case_names(samples_dict)
         return samples_dict
 
-    def _generate_values_using_uniform_lhs_sampling(self) -> np.ndarray[Any, np.dtype[np.float64]]:
+    def _generate_values_using_factorial(self) -> np.ndarray[Any, Any]:
+        """Full factorial, normalized and scaled to ranges."""
+        from pyDOE3 import fullfact
+        from sklearn.preprocessing import normalize
+
+        ff_distribution = fullfact(self.list_of_samples)
+
+        _range_lower_bounds: np.ndarray[Any, Any] = np.array(
+            [range[0] for range in self.ranges]
+        )
+        _range_upper_bounds: np.ndarray[Any, Any] = np.array(
+            [range[1] for range in self.ranges]
+        )
+        loc: np.ndarray[Any, Any] = _range_lower_bounds
+        scale: np.ndarray[Any, Any] = _range_upper_bounds - _range_lower_bounds
+        values, norms = normalize(
+            ff_distribution.T, norm="l1", axis=1, return_norm=True
+        )
+        sample_set: np.ndarray[Any, Any] = (
+            values.T
+            * norms
+            / (self.list_of_samples - np.ones(len(self.list_of_samples)))
+            * scale
+            + loc
+        )
+
+        return sample_set
+
+    def _generate_values_using_uniform_lhs(self) -> np.ndarray[Any, Any]:
         """Uniform LHS."""
         from pyDOE3 import lhs  # noqa: PLC0415
         from scipy.stats import uniform  # noqa: PLC0415
@@ -406,7 +423,7 @@ class DiscreteSampling:
 
         return sample_set
 
-    def _generate_values_using_normal_lhs_sampling(self) -> np.ndarray[Any, np.dtype[np.float64]]:
+    def _generate_values_using_normal_lhs(self) -> np.ndarray[Any, Any]:
         """Gaussnormal LHS."""
         from pyDOE3 import lhs  # noqa: PLC0415
         from scipy.stats import norm  # noqa: PLC0415
@@ -436,10 +453,11 @@ class DiscreteSampling:
 
         return sample_set
 
-    def _generate_values_using_sobol_sampling(self) -> np.ndarray[Any, np.dtype[np.float64]]:
+    def _generate_values_using_sobol(self) -> np.ndarray[Any, Any]:
         from scipy.stats import qmc  # noqa: PLC0415
         from scipy.stats.qmc import Sobol  # noqa: PLC0415
-
+        #todo: check compare with sobol_seq
+        
         sobol_engine: Sobol = Sobol(
             d=self.number_of_fields,
             scramble=False,
@@ -464,7 +482,7 @@ class DiscreteSampling:
 
         return sample_set
 
-    def _generate_values_using_hilbert_sampling(self) -> np.ndarray[Any, np.dtype[np.float64]]:
+    def _generate_values_using_hilbert(self) -> np.ndarray[Any, Any]:
         """Source hilbertcurve pypi pkg or numpy
         it showed that hilbertcurve is a better choice and more precise with a higher iteration depth (<=15)
         pypi pkg Decimals is required for proper function up to (<=15)
@@ -493,21 +511,21 @@ class DiscreteSampling:
 
         if "_iterationDepth" in self.sampling_parameters:
             if not isinstance(self.sampling_parameters["_iterationDepth"], int):
-                msg = f"_iterationDepth was not given as integer: {self.sampling_parameters['_iterationDepth']}."
+                msg: str = (
+                    f'_iterationDepth was not given as integer: {self.sampling_parameters["_iterationDepth"]}.'
+                )
                 logger.error(msg)
                 raise ValueError(msg)
             if self.sampling_parameters["_iterationDepth"] > self.maxIterationDepth:
-                msg = (
-                    f"_iterationDepth {self.sampling_parameters['_iterationDepth']} "
-                    f"given in farn dict file is beyond the limit of {self.maxIterationDepth}...\n"
+                msg: str = (
+                    f'_iterationDepth {self.sampling_parameters["_iterationDepth"]} given in farnDict is beyond the limit of {self.maxIterationDepth}...\n\t\tsetting to {self.maxIterationDepth}'
                     f"\t\tsetting to {self.maxIterationDepth}"
                 )
                 logger.warning(msg)
                 self.iteration_depth = self.maxIterationDepth
             elif self.sampling_parameters["_iterationDepth"] < self.minIterationDepth:
-                msg = (
-                    f"_iterationDepth {self.sampling_parameters['_iterationDepth']} "
-                    f"given in farn dict file is below the limit of {self.minIterationDepth}...\n"
+                msg: str = (
+                    f'_iterationDepth {self.sampling_parameters["_iterationDepth"]} given in farnDict is below the limit of {self.minIterationDepth}...\n\t\tsetting to {self.minIterationDepth}'
                     f"\t\tsetting to {self.minIterationDepth}"
                 )
                 logger.warning(msg)
@@ -516,7 +534,18 @@ class DiscreteSampling:
                 self.iteration_depth = self.sampling_parameters["_iterationDepth"]
         else:
             self.iteration_depth = 10
-
+            msg: str = (f'_iterationDepth not given in farnDict...\n\tsetting to {self.iteration_depth}')
+            logger.warning(msg)
+        
+        corners: int = 2**self.number_of_fields
+        multiply_of_corners: int = number_of_continuous_samples % corners
+        if multiply_of_corners in [0, 1, corners-1]:
+            nearly: str = 'exactly ' if multiply_of_corners == 0 else 'nearly '
+            msg: str = (
+                f'The number of samples ({number_of_continuous_samples}) is {nearly}a multiple of the corners for a {self.number_of_fields}-dim tessereact ({corners}) and thus the sampling set might be correlated...\n\tconsider changing the number of samples.'
+            )
+            logger.warning(msg)
+            
         hc = HilbertCurve(self.iteration_depth, self.number_of_fields, n_procs=0)  # -1: all threads
 
         logger.info(
@@ -542,7 +571,7 @@ class DiscreteSampling:
         int_distribution: np.ndarray[Any, np.dtype[np.int32]] = np.trunc(distribution)
 
         hilbert_points: Iterable[Iterable[int]] = hc.points_from_distances(int_distribution)
-
+        
         _points: list[Iterable[float]] = []
         interpolation_hits = 0
         for hpt, _dst, _idst in zip(hilbert_points, distribution, int_distribution, strict=False):
@@ -582,7 +611,7 @@ class DiscreteSampling:
             points.max(axis=0),
             reverse=True,
         )
-
+        
         # Upscale points from unit hypercube to bounds
         range_lower_bounds: np.ndarray[Any, np.dtype[np.float64]] = np.array([r[0] for r in self.ranges])
         range_upper_bounds: np.ndarray[Any, np.dtype[np.float64]] = np.array([r[1] for r in self.ranges])
@@ -591,7 +620,7 @@ class DiscreteSampling:
             range_lower_bounds,
             range_upper_bounds,
         )
-
+       
         return sample_set
 
     def _determine_number_of_samples(self) -> None:
