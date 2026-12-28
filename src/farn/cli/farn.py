@@ -1,11 +1,14 @@
 #!/usr/bin/env python
 """farn command line interface."""
 
+import sys
 import argparse
 import logging
 import pprint
 from importlib import metadata
 from pathlib import Path
+
+sys.path = [path for path in sys.path if Path(path) != Path(__file__).parent]
 
 from farn import run_farn
 from farn.utils.logging import configure_logging
@@ -154,7 +157,7 @@ def main() -> None:
     # ..to console
     # NOTE: Default would usually be 'WARNING', but for farn it makes sense to set default level to 'INFO'
     log_level_console: str = "INFO"
-    )
+    #)
     if any([args.quiet, args.verbose]):
         log_level_console = "ERROR" if args.quiet else log_level_console
         log_level_console = "DEBUG" if args.verbose else log_level_console

@@ -224,7 +224,7 @@ class DiscreteSampling:
 
         return samples
 
-    def _generate_samples_using_factorial(self) -> Dict[str, List[Any]]:
+    def _generate_samples_using_factorial(self) -> dict[str, list[Any]]:
         _ = self._check_length_matches_number_of_names("_ranges")
         self.list_of_samples = list(self.sampling_parameters["_listOfSamples"])
         if any(x <= 1 for x in self.list_of_samples):
@@ -236,13 +236,13 @@ class DiscreteSampling:
         self.sampling_parameters["_numberOfSamples"] = int(
             np.prod(self.list_of_samples)
         )
-        samples: Dict[str, List[Any]] = self._generate_samples_dict()
-        values: ndarray[Any, Any] = self._generate_values_using_factorial()
+        samples: dict[str, list[Any]] = self._generate_samples_dict()
+        values: np.ndarray[Any, Any] = self._generate_values_using_factorial()
         self._write_values_into_samples_dict(values, samples)
 
         return samples
 
-    def _generate_samples_using_fixed(self) -> Dict[str, List[Any]]:
+    def _generate_samples_using_fixed(self) -> dict[str, list[Any]]:
         _ = self._check_length_matches_number_of_names("_values")
         samples: dict[str, list[Any]] = {}
         msg: str
@@ -280,7 +280,7 @@ class DiscreteSampling:
 
         return samples
 
-    def _generate_samples_using_linspace(self) -> Dict[str, List[Any]]:
+    def _generate_samples_using_linspace(self) -> dict[str, list[Any]]:
         _ = self._check_length_matches_number_of_names("_ranges")
         samples: dict[str, list[Any]] = self._generate_samples_dict()
         self.minVals = [x[0] for x in self.ranges]
@@ -297,7 +297,7 @@ class DiscreteSampling:
 
         return samples
 
-    def _generate_samples_using_uniform_lhs(self) -> Dict[str, List[Any]]:
+    def _generate_samples_using_uniform_lhs(self) -> dict[str, list[Any]]:
         _ = self._check_length_matches_number_of_names("_ranges")
         samples: dict[str, list[Any]] = self._generate_samples_dict()
         values: np.ndarray[Any, np.dtype[np.float64]] = self._generate_values_using_uniform_lhs_sampling()
@@ -305,7 +305,7 @@ class DiscreteSampling:
 
         return samples
 
-    def _generate_samples_using_normal_lhs(self) -> Dict[str, List[Any]]:
+    def _generate_samples_using_normal_lhs(self) -> dict[str, list[Any]]:
         """LHS using gaussian normal distributions.
 
         required input arguments:
@@ -343,7 +343,7 @@ class DiscreteSampling:
 
         return samples
 
-    def _generate_samples_using_sobol(self) -> Dict[str, List[Any]]:
+    def _generate_samples_using_sobol(self) -> dict[str, list[Any]]:
         _ = self._check_length_matches_number_of_names("_ranges")
         self.onset = int(self.sampling_parameters["_onset"])
 
@@ -353,14 +353,14 @@ class DiscreteSampling:
 
         return samples
 
-    def _generate_samples_using_hilbert(self) -> Dict[str, List[Any]]:
+    def _generate_samples_using_hilbert(self) -> dict[str, list[Any]]:
         _ = self._check_length_matches_number_of_names("_ranges")
         samples: dict[str, list[Any]] = self._generate_samples_dict()
         # Depending on implementation
         self.minIterationDepth = 5
         self.maxIterationDepth = 15
         
-        values: ndarray[Any, Any] = self._generate_values_using_hilbert()
+        values: nd.ndarray[Any, Any] = self._generate_values_using_hilbert()
         self._write_values_into_samples_dict(values, samples)
 
         return samples
@@ -371,25 +371,25 @@ class DiscreteSampling:
         self._generate_case_names(samples_dict)
         return samples_dict
 
-    def _generate_values_using_factorial(self) -> ndarray[Any, Any]:
+    def _generate_values_using_factorial(self) -> np.ndarray[Any, Any]:
         """Full factorial, normalized and scaled to ranges."""
         from pyDOE3 import fullfact
         from sklearn.preprocessing import normalize
 
         ff_distribution = fullfact(self.list_of_samples)
 
-        _range_lower_bounds: ndarray[Any, Any] = np.array(
+        _range_lower_bounds: np.ndarray[Any, Any] = np.array(
             [range[0] for range in self.ranges]
         )
-        _range_upper_bounds: ndarray[Any, Any] = np.array(
+        _range_upper_bounds: np.ndarray[Any, Any] = np.array(
             [range[1] for range in self.ranges]
         )
-        loc: ndarray[Any, Any] = _range_lower_bounds
-        scale: ndarray[Any, Any] = _range_upper_bounds - _range_lower_bounds
+        loc: np.ndarray[Any, Any] = _range_lower_bounds
+        scale: np.ndarray[Any, Any] = _range_upper_bounds - _range_lower_bounds
         values, norms = normalize(
             ff_distribution.T, norm="l1", axis=1, return_norm=True
         )
-        sample_set: ndarray[Any, Any] = (
+        sample_set: np.ndarray[Any, Any] = (
             values.T
             * norms
             / (self.list_of_samples - np.ones(len(self.list_of_samples)))
@@ -399,7 +399,7 @@ class DiscreteSampling:
 
         return sample_set
 
-    def _generate_values_using_uniform_lhs(self) -> ndarray[Any, Any]:
+    def _generate_values_using_uniform_lhs(self) -> np.ndarray[Any, Any]:
         """Uniform LHS."""
         from pyDOE3 import lhs  # noqa: PLC0415
         from scipy.stats import uniform  # noqa: PLC0415
@@ -423,7 +423,7 @@ class DiscreteSampling:
 
         return sample_set
 
-    def _generate_values_using_normal_lhs(self) -> ndarray[Any, Any]:
+    def _generate_values_using_normal_lhs(self) -> np.ndarray[Any, Any]:
         """Gaussnormal LHS."""
         from pyDOE3 import lhs  # noqa: PLC0415
         from scipy.stats import norm  # noqa: PLC0415
@@ -453,7 +453,7 @@ class DiscreteSampling:
 
         return sample_set
 
-    def _generate_values_using_sobol(self) -> ndarray[Any, Any]:
+    def _generate_values_using_sobol(self) -> np.ndarray[Any, Any]:
         from scipy.stats import qmc  # noqa: PLC0415
         from scipy.stats.qmc import Sobol  # noqa: PLC0415
         #todo: check compare with sobol_seq
@@ -482,7 +482,7 @@ class DiscreteSampling:
 
         return sample_set
 
-    def _generate_values_using_hilbert(self) -> ndarray[Any, Any]:
+    def _generate_values_using_hilbert(self) -> np.ndarray[Any, Any]:
         """Source hilbertcurve pypi pkg or numpy
         it showed that hilbertcurve is a better choice and more precise with a higher iteration depth (<=15)
         pypi pkg Decimals is required for proper function up to (<=15)
@@ -519,7 +519,6 @@ class DiscreteSampling:
             if self.sampling_parameters["_iterationDepth"] > self.maxIterationDepth:
                 msg: str = (
                     f'_iterationDepth {self.sampling_parameters["_iterationDepth"]} given in farnDict is beyond the limit of {self.maxIterationDepth}...\n\t\tsetting to {self.maxIterationDepth}'
-                )
                     f"\t\tsetting to {self.maxIterationDepth}"
                 )
                 logger.warning(msg)
@@ -527,7 +526,6 @@ class DiscreteSampling:
             elif self.sampling_parameters["_iterationDepth"] < self.minIterationDepth:
                 msg: str = (
                     f'_iterationDepth {self.sampling_parameters["_iterationDepth"]} given in farnDict is below the limit of {self.minIterationDepth}...\n\t\tsetting to {self.minIterationDepth}'
-                )
                     f"\t\tsetting to {self.minIterationDepth}"
                 )
                 logger.warning(msg)
